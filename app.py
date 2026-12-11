@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import json
 from copy import deepcopy
 from typing import Any
@@ -7,12 +8,16 @@ from typing import Any
 import streamlit as st
 
 import blackjack_engine as bj
+from ui_styles import style_app as render_ui_styles
 
 
 APP_TITLE = "Blackjack Lab"
 STORE_KEY = "blackjack-lab.session.v1"
 EMPTY_SENTINEL = "__BLACKJACK_LAB_EMPTY__"
 DEFAULT_STARTING_BALANCE = 2500
+DEALER_OUTCOME_SAMPLE_COUNT = int(
+    inspect.signature(bj.dealer_distribution).parameters["simulations"].default
+)
 
 
 def default_rules() -> dict[str, Any]:
@@ -220,164 +225,22 @@ def get_game() -> dict[str, Any]:
 
 
 def style_app() -> None:
-    st.markdown(
-        """
-        <style>
-        /* Blackjack table UI: responsive felt, cards, betting, and math panel. */
-        :root { color-scheme:dark; --felt:#12583b; --felt-deep:#073323; --gold:#e1bd62; --cream:#f4f0e2; --panel:#10251e; }
-        .stApp { background:radial-gradient(ellipse at 50% 18%,#0f3829 0%,#071f18 72%,#04130f 100%); color:#f4f5ef; min-height:100vh; font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif; }
-        [data-testid="stHeader"] { height:2rem; background:transparent; }
-        #MainMenu, footer { visibility:hidden; height:0; }
-        .block-container { width:min(100% - 2rem,78rem); max-width:78rem; padding:.65rem 0 2rem; margin-inline:auto; }
-        [data-testid="stSidebar"] { background:#101b17; border-right:1px solid rgba(225,189,98,.18); }
-        [data-testid="stSidebar"] * { color:#e7ede8; }
-        .hero { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.2rem 0 .65rem; margin-bottom:.2rem; border-bottom:1px solid rgba(225,189,98,.19); }
-        .hero h1 { margin:0 !important; color:#fbf4df; font:750 clamp(1.35rem,2vw,1.8rem)/1.1 Inter,ui-sans-serif,system-ui,sans-serif !important; letter-spacing:.01em; text-shadow:0 2px 8px #0008; }
-        .brand { color:#f0d888; font:700 .68rem/1.3 Inter,ui-sans-serif,system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; }
-        .hero-note { color:#c0d4c8; font-size:.78rem; }
-        h2,h3,h4,p,label,.stMarkdown,[data-testid="stMetricLabel"] { font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif; }
-        h2,h3 { color:#f5eccd; letter-spacing:-.02em; }
-        .eyebrow { color:#f0d37e; text-transform:uppercase; letter-spacing:.12em; font:650 .67rem/1.3 ui-monospace,SFMono-Regular,Consolas,monospace; }
-        .st-key-table_toolbar { margin:.4rem 0 .6rem; }
-        .st-key-table_toolbar [data-testid="stHorizontalBlock"] { align-items:center; }
-        .st-key-table_toolbar .stButton button { border-radius:999px; min-height:2.45rem; }
-        .st-key-table_toolbar .stToggle { justify-content:flex-end; }
-        .st-key-table_hud [data-testid="stHorizontalBlock"] { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; }
-        .st-key-table_hud [data-testid="column"] { width:auto !important; min-width:0 !important; }
-        .st-key-table_hud [data-testid="stMetric"] { min-height:4.5rem; padding:.55rem .8rem; border:1px solid rgba(240,226,179,.2); border-radius:.9rem; background:linear-gradient(135deg,#163429,#0b2119); }
-        .st-key-table_hud [data-testid="stMetricLabel"] { color:#bcd2c5; }
-        .st-key-table_hud [data-testid="stMetricValue"] { color:#f6e8bb; font:700 clamp(1rem,2vw,1.4rem) ui-monospace,SFMono-Regular,Consolas,monospace; }
-        .st-key-play_layout [data-testid="stHorizontalBlock"]:has(.st-key-math_panel) { display:grid !important; grid-template-columns:minmax(0,2.45fr) minmax(17rem,.95fr); align-items:start; gap:clamp(.8rem,2vw,1.4rem); }
-        .st-key-play_layout [data-testid="stHorizontalBlock"]:has(.st-key-math_panel) > [data-testid="column"] { width:auto !important; min-width:0 !important; }
-        .st-key-play_layout .st-key-math_panel { position:sticky; top:.75rem; max-height:calc(100vh - 2rem); overflow:auto; padding:clamp(.75rem,1.4vw,1.1rem); border:1px solid rgba(240,226,179,.2); border-radius:1rem; background:linear-gradient(145deg,rgba(13,37,29,.96),rgba(8,25,20,.96)); box-shadow:0 .6rem 1.8rem #0003; }
-        .st-key-advice_toggle { position:sticky; bottom:0; z-index:5; padding:.4rem .15rem; background:linear-gradient(0deg,#0b211a 74%,transparent); }
-        .felt-table { position:relative; display:grid; grid-template-rows:minmax(7.5rem,.9fr) auto minmax(10rem,1.15fr); gap:clamp(.35rem,1.2vh,.8rem); min-height:clamp(27rem,53vh,37rem); padding:clamp(1rem,2.6vw,2rem); overflow:hidden; border:.45rem solid #654a30; border-radius:2rem; background:radial-gradient(ellipse at 50% 32%,#26774f 0%,#17613d 46%,#0a3928 100%); box-shadow:inset 0 0 0 .15rem #d6b257,inset 0 0 3rem #001b1280,0 1rem 2rem #0005; }
-        .felt-table:before { content:''; position:absolute; inset:.55rem; border:1px solid rgba(241,221,162,.22); border-radius:1.45rem; pointer-events:none; }
-        .table-seats { display:contents; }
-        .table-seat { position:relative; z-index:1; min-width:0; width:100%; text-align:center; }
-        .table-seat.dealer-seat { grid-row:1; grid-column:1; align-self:center; }
-        .table-seat.player-seat { grid-row:3; grid-column:1; align-self:center; }
-        .seat-heading { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.12rem; margin-bottom:.3rem; }
-        .table-label { margin:.1rem 0 .3rem; color:#e3f1e7; text-shadow:0 1px 3px #00180f; font:650 .65rem ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:.11em; text-transform:uppercase; }
-        .seat-total,.hand-total { color:#fffdf2; text-shadow:0 1px 5px #00160e; font-weight:750; font-size:clamp(1rem,1.8vw,1.35rem); }
-        .seat-total { padding:.12rem .6rem; border-radius:999px; background:#062a1f9c; }
-        .cards { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; min-height:clamp(4.6rem,9vw,6.2rem); padding:.18rem .5rem; }
-        .playing-card { flex:0 0 auto; display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; width:clamp(3.2rem,4.4vw,4.2rem); height:clamp(4.5rem,6.3vw,5.9rem); box-sizing:border-box; margin-inline-start:-.58rem; padding:.35rem; border:1px solid #d8d5cc; border-radius:.48rem; background:linear-gradient(145deg,#fffefa,#e8e4d7); color:#202b27; box-shadow:0 .35rem .7rem #00140e66; font:750 1rem Inter,ui-sans-serif,system-ui,sans-serif; text-align:left; animation:deal-in .2s ease-out both; }
-        .cards .playing-card:first-child { margin-inline-start:0; }
-        .cards .playing-card:nth-child(odd) { rotate:-3deg; }
-        .cards .playing-card:nth-child(even) { rotate:3deg; }
-        .playing-card .suit { font-size:.96rem; line-height:1; }
-        .playing-card.red { color:#bd3039; }
-        .playing-card.back { align-items:center; justify-content:center; border:2px solid #f5e5b8; background:repeating-linear-gradient(45deg,#123b72,#123b72 5px,#1f5b96 5px,#1f5b96 10px); color:#f5e5b8; font-size:.62rem; }
-        @keyframes deal-in { from { opacity:0; translate:0 -.55rem; scale:.96; } to { opacity:1; translate:0 0; scale:1; } }
-        .player-hands { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); align-items:center; gap:.7rem; width:min(100%,58rem); margin-inline:auto; }
-        .player-hand { min-width:0; padding:.4rem .35rem; border:1px solid transparent; border-radius:.9rem; transition:border-color .18s,box-shadow .18s,background .18s; }
-        .player-hand.is-active { border-color:#f2d779; background:rgba(3,37,25,.34); box-shadow:0 0 0 .12rem #f1d47530,0 0 1.5rem #f4d77229; }
-        .hand-total { display:inline-flex; align-items:center; gap:.35rem; margin:.12rem 0 .18rem; padding:.16rem .55rem; border:1px solid #ffffff3a; border-radius:999px; background:#082b20c9; font-size:.85rem; }
-        .hand-status { color:#f1dfaa; font-size:.65rem; font-weight:550; }
-        .hand-math-chip { display:inline-flex; flex-wrap:wrap; justify-content:center; gap:.25rem .55rem; max-width:100%; margin:.12rem auto 0; padding:.22rem .52rem; border:1px solid #f1d77e66; border-radius:999px; background:#082d22c9; color:#f6ebc9; font-size:.65rem; line-height:1.35; }
-        .table-center { z-index:2; display:flex; grid-row:2; flex-wrap:wrap; justify-content:center; align-items:center; gap:.6rem 1.25rem; min-height:3rem; text-align:center; }
-        .table-prompt { color:#fffbea; font-size:clamp(1.15rem,2.6vw,1.85rem); font-weight:750; text-shadow:0 2px 5px #00170f; }
-        .table-result { padding:.35rem .85rem; border:1px solid #f1d47695; border-radius:999px; background:#071e17da; color:#ffe27c; font-size:clamp(1rem,2.2vw,1.5rem); font-weight:800; letter-spacing:.025em; text-shadow:0 2px 4px #000; box-shadow:0 .3rem 1rem #00190e55; }
-        .table-result.lose { color:#ff9b84; border-color:#ff9b8466; }
-        .table-result.push { color:#e3ebea; border-color:#d7e5e466; }
-        .bet-spot { display:flex; align-items:center; gap:.4rem; color:#fff6d9; font-size:.75rem; font-weight:650; }
-        .bet-stack { display:flex; align-items:center; min-width:2.8rem; }
-        .bet-marker { display:grid; place-items:center; width:2.15rem; height:2.15rem; margin-inline-start:-.3rem; border:.2rem dashed #fff9; border-radius:50%; background:radial-gradient(circle,#f3f2e8 0 47%,#2477a3 49%); color:#09251e; font:750 .52rem ui-monospace,SFMono-Regular,Consolas,monospace; box-shadow:0 .2rem .35rem #0005; }
-        .table-controls { margin:.65rem 0 .45rem; padding:.7rem .8rem; border:1px solid #f1e2b526; border-radius:1rem; background:#0d2119b8; }
-        .table-controls .stButton button { min-height:2.65rem; border-radius:999px; font-weight:700; }
-        .st-key-chip_1 button,.st-key-chip_10 button,.st-key-chip_100 button,.st-key-chip_500 button { min-height:3.25rem; border:3px dashed #fff9; border-radius:999px; color:#101a15; font-weight:800; box-shadow:inset 0 0 0 3px #0002,0 .25rem .55rem #0004; }
-        .st-key-chip_1 button { background:radial-gradient(circle,#faf6e8 0 48%,#919c94 50%); }
-        .st-key-chip_10 button { background:radial-gradient(circle,#fff1f1 0 48%,#b4373e 50%); }
-        .st-key-chip_100 button { background:radial-gradient(circle,#f5f8ff 0 48%,#3155a3 50%); }
-        .st-key-chip_500 button { background:radial-gradient(circle,#f9efd6 0 48%,#a97822 50%); }
-        .st-key-chip_row [data-testid="stHorizontalBlock"] { display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.45rem; }
-        .st-key-chip_row [data-testid="column"] { width:auto !important; min-width:0 !important; }
-        .st-key-placed_chips [data-testid="stHorizontalBlock"] { display:flex; flex-wrap:wrap; }
-        .st-key-placed_chips button { min-height:2.2rem; border-radius:999px; border-color:#f1e5b44d; background:#17372b; color:#f7ecc8; font-size:.78rem; }
-        .st-key-action_controls { margin:.7rem 0; padding:.7rem .8rem; border:1px solid #ffffff27; border-radius:1rem; background:#071e17a8; }
-        .st-key-action_controls .stButton button { min-height:3rem; width:100%; border-radius:.8rem; color:white; font-weight:750; }
-        .st-key-action_hit button,.st-key-action_hit_best button { background:#23784e !important; border-color:#55bd83 !important; color:#fff !important; }
-        .st-key-action_stand button,.st-key-action_stand_best button { background:#aa443d !important; border-color:#eb8174 !important; color:#fff !important; }
-        .st-key-action_double button,.st-key-action_double_best button { background:#a3751d !important; border-color:#eed077 !important; color:#fff !important; }
-        .st-key-action_split button,.st-key-action_split_best button { background:#6947a0 !important; border-color:#aa8add !important; color:#fff !important; }
-        .st-key-action_surrender button,.st-key-action_surrender_best button { background:#44524b !important; border-color:#a5b4ab !important; color:#fff !important; }
-        .st-key-insurance_take button { background:#d4d8cf !important; border-color:#fff !important; color:#1b2922 !important; }
-        .st-key-insurance_decline button { background:#46574e !important; border-color:#a8b9ad !important; color:#fff !important; }
-        .st-key-action_hit_best button,.st-key-action_stand_best button,.st-key-action_double_best button,.st-key-action_split_best button,.st-key-action_surrender_best button { outline:.18rem solid #f2d779; outline-offset:.08rem; box-shadow:0 0 1rem #f3d66b55; }
-        .st-key-action_hit_best button:after,.st-key-action_stand_best button:after,.st-key-action_double_best button:after,.st-key-action_split_best button:after,.st-key-action_surrender_best button:after { content:'  ★'; color:#fff0a6; }
-        .st-key-math_panel { min-width:0; }
-        .decision-card { min-height:6.25rem; padding:.8rem; border:1px solid #f0d97b33; border-radius:.8rem; background:linear-gradient(145deg,#17392c,#0c211a); }
-        .decision-card.recommended { border-color:#f0d578; box-shadow:0 0 0 .12rem #e9cc6933; }
-        .decision-action { color:#d9e7dc; font-size:.68rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
-        .decision-ev { margin:.45rem 0 .12rem; color:#f7e8bd; font:700 1.25rem ui-monospace,SFMono-Regular,Consolas,monospace; }
-        .decision-se,.subtle,.ev-rail-note { color:#b5c8bd; font-size:.72rem; line-height:1.45; }
-        .recommendation { margin:.55rem 0; padding:.7rem .8rem; border-left:.2rem solid var(--gold); border-radius:0 .6rem .6rem 0; background:#dfbe6220; color:#faedc8; }
-        .ev-rail-title { margin:.2rem 0; color:#f1da92; font-size:.85rem; font-weight:750; letter-spacing:.04em; }
-        .ev-rail-context { margin:0 0 .5rem; color:#c2d5c9; font-size:.73rem; }
-        .ev-rail-row { display:flex; justify-content:space-between; gap:.5rem; margin:.28rem 0; padding:.4rem .5rem; border:1px solid #ffffff1b; border-radius:.55rem; background:#ffffff08; color:#e5ece6; font-size:.78rem; }
-        .ev-rail-row.recommended { border-color:#f0d5789c; background:#e5c75c13; }
-        .ev-rail-value { color:#f6e5ae; font:650 .78rem ui-monospace,SFMono-Regular,Consolas,monospace; white-space:nowrap; }
-        .bar-row { display:grid; grid-template-columns:4.3rem minmax(2rem,1fr) 2.7rem; align-items:center; gap:.42rem; margin:.35rem 0; color:#d5e0d8; font-size:.7rem; }
-        .bar-track { height:.4rem; overflow:hidden; border-radius:999px; background:#253a31; }
-        .bar-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#b48b35,#f3d680); }
-        .mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
-        .rank-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(3.2rem,1fr)); gap:.35rem; margin:.5rem 0; }
-        .rank-cell { display:flex; justify-content:space-between; gap:.25rem; padding:.4rem; border:1px solid #f1e2b526; border-radius:.5rem; background:#122a20; color:#f0e8cf; font:.72rem ui-monospace,SFMono-Regular,Consolas,monospace; }
-        [data-testid="stMetric"] { border:1px solid #f1e2b526; border-radius:.8rem; background:#10291f; }
-        [data-testid="stMetricValue"] { color:#f4e2ad; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
-        .stButton button { min-height:2.55rem; border:1px solid #d2bb745c; border-radius:.7rem; transition:transform .14s ease,filter .14s ease,box-shadow .14s ease; }
-        .stButton button:hover { transform:translateY(-1px); filter:brightness(1.12); }
-        .stButton button:focus-visible,[role="switch"]:focus-visible,button:focus-visible { outline:.18rem solid #ffdf75 !important; outline-offset:.15rem; }
-        .stButton button:disabled { opacity:.4; }
-        .stButton button[kind="primary"] { border:1px solid #f3db8b; background:linear-gradient(135deg,#e3c66e,#b88b31); color:#17241c; font-weight:800; }
-        div[data-baseweb="tab-list"] { flex-wrap:wrap; gap:.25rem; border-bottom:1px solid #ecd98938; }
-        button[data-baseweb="tab"] { color:#d5e1d8; }
-        button[data-baseweb="tab"][aria-selected="true"] { color:#ffe28a; }
-        [data-testid="stExpander"] { border:1px solid #f1e2b52e; border-radius:.8rem; background:#10281e9c; }
-        div[data-testid="stDialog"] > div { border:1px solid #f2dd9b; border-radius:1.1rem; background:linear-gradient(145deg,#18372a,#0b1c16) !important; box-shadow:0 1rem 3rem #0009; }
-        .resume-chip { display:grid; place-items:center; width:5.5rem; height:5.5rem; margin:.5rem auto; border:.35rem dashed #fff9; border-radius:50%; background:radial-gradient(circle,#f1f4f2 0 48%,#2477a3 50%); color:#14211f; font:750 .9rem ui-monospace,SFMono-Regular,Consolas,monospace; }
-        .resume-balance { color:#fff1c6; text-align:center; font-size:1.6rem; font-weight:800; }
-        @media (max-width:63.99rem) {
-          .st-key-play_layout [data-testid="stHorizontalBlock"]:has(.st-key-math_panel) { grid-template-columns:minmax(0,1fr); }
-          .st-key-play_layout .st-key-math_panel { position:static; max-height:none; overflow:visible; }
-        }
-        @media (max-width:37.49rem) {
-          .block-container { width:calc(100% - 1rem); padding:.45rem 0 1.2rem; }
-          .hero { align-items:flex-start; flex-direction:column; gap:.3rem; }
-          .felt-table { grid-template-rows:minmax(6.8rem,.85fr) auto minmax(10.3rem,1.15fr); min-height:clamp(23rem,47vh,27rem); padding:.8rem .45rem; border-width:.3rem; border-radius:1.3rem; }
-          .felt-table:before { inset:.35rem; border-radius:.9rem; }
-          .playing-card { width:3.05rem; height:4.3rem; margin-inline-start:-.5rem; padding:.28rem; font-size:.9rem; }
-          .playing-card .suit { font-size:.82rem; }
-          .player-hands { grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr)); gap:.35rem; }
-          .player-hand { padding:.3rem .12rem; }
-          .st-key-action_controls [data-testid="stHorizontalBlock"] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.4rem; }
-          .st-key-action_controls [data-testid="column"] { width:auto !important; min-width:0 !important; }
-          .st-key-table_hud [data-testid="stMetric"] { padding:.4rem .45rem; }
-          .st-key-table_hud [data-testid="stMetricLabel"] { font-size:.65rem; }
-          .st-key-table_hud [data-testid="stMetricValue"] { font-size:.95rem; }
-          .st-key-placed_chips [data-testid="stHorizontalBlock"] { display:flex; overflow-x:auto; flex-wrap:nowrap; padding-bottom:.25rem; }
-          .st-key-placed_chips [data-testid="column"] { min-width:4.8rem; }
-        }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+    render_ui_styles()
 
 
 def card_html(card: str, index: int) -> str:
     suits = ["♠", "♥", "♦", "♣"]
     suit = suits[(bj.RANK_INDEX[card] + index) % len(suits)]
     color_class = "red" if suit in {"♥", "♦"} else ""
-    return f'<div class="playing-card {color_class}"><span>{card}</span><span class="suit">{suit}</span></div>'
+    return f'<div class="playing-card {color_class}" aria-label="{card} of {suit}"><span class="card-rank">{card}</span><span class="suit" aria-hidden="true">{suit}</span></div>'
 
 
 def cards_html(cards: list[str], hidden: bool = False, hidden_count: int = 0) -> str:
     visible = "".join(card_html(card, index) for index, card in enumerate(cards))
     if hidden:
-        visible += '<div class="playing-card back"><span>21</span><span>?</span></div>'
+        visible += '<div class="playing-card back" aria-label="Face-down card"><span class="card-rank">21</span><span class="suit">?</span></div>'
     for _ in range(hidden_count):
-        visible += '<div class="playing-card back"><span>DEAL</span><span>?</span></div>'
+        visible += '<div class="playing-card back" aria-label="Dealer card not dealt yet"><span class="card-rank">DEAL</span><span class="suit">?</span></div>'
     return f'<div class="cards">{visible}</div>'
 
 
@@ -400,20 +263,13 @@ def show_shoe_composition(game: dict[str, Any], round_state: dict[str, Any] | No
 
 
 def show_shoe_snapshot(game: dict[str, Any], round_state: dict[str, Any] | None) -> None:
-    """Render the compact shoe status row after the current table controls.
-
-    Keeping this separate from ``show_table`` lets the player's legal actions
-    occupy the first row beneath the felt table. The shoe information remains
-    available, but is deliberately placed at the bottom of the play view so it
-    does not compete with the decision controls.
-    """
+    """Render the shoe snapshot inside the optional math panel."""
     shoe = game["shoe"]
     remaining = sum(shoe["cards"])
     shoe_fraction = remaining / max(1, shoe["initial_total"])
-    shoe_cols = st.columns(3)
+    shoe_cols = st.columns(2)
     shoe_cols[0].metric("Shoe used", f"{(1-shoe_fraction)*100:.0f}%")
     shoe_cols[1].metric("Hands in shoe", shoe["rounds"])
-    shoe_cols[2].metric("Dealer rule", game["rules"]["dealer_soft_17"].replace(" soft", ""))
     show_shoe_composition(game, round_state)
 
 
@@ -435,10 +291,22 @@ def show_table(
     game: dict[str, Any],
     analysis: dict[str, Any] | None = None,
     insurance_info: dict[str, Any] | None = None,
+    saved_decision: dict[str, Any] | None = None,
+    advice_text: str | None = None,
 ) -> None:
     round_state = game.get("round")
-    shoe = game["shoe"]
     phase = round_state.get("phase") if round_state else None
+    show_math = bool(st.session_state.get("show_hand_math", False))
+    shoe = game["shoe"]
+    remaining_cards = sum(shoe["cards"])
+    shoe_used = 100 * (1 - remaining_cards / max(1, shoe["initial_total"]))
+    shoe_progress = (
+        f'<div class="shoe-indicator" role="progressbar" aria-label="Shoe used" '
+        f'aria-valuemin="0" aria-valuemax="100" aria-valuenow="{shoe_used:.0f}">'
+        f'<span>Shoe {shoe_used:.0f}%</span><span class="shoe-track">'
+        f'<span class="shoe-fill" style="display:block;width:{shoe_used:.1f}%"></span>'
+        f'</span></div>'
+    )
     bet_amount = (
         float(round_state.get("initial_wager", 0.0))
         if phase in {"insurance", "player", "dealer"}
@@ -452,46 +320,84 @@ def show_table(
             f'<div class="bet-spot" aria-label="Current bet {_format_money(bet_amount)} credits">'
             f'<span>Bet {_format_money(bet_amount)}</span><span class="bet-stack">{stack}</span></div>'
         )
-    st.markdown(
-        f'<div class="eyebrow">Blackjack table · Shoe {shoe["id"]}</div>',
-        unsafe_allow_html=True,
-    )
-
     if not round_state:
-        st.markdown(
-            f'<div class="felt-table"><div class="table-seats"><section class="table-seat dealer-seat"><div class="seat-heading"><div class="table-label">Dealer</div><span class="seat-total">—</span></div><div class="cards"></div></section><div class="table-center"><span class="table-prompt">Place your bets</span>{bet_markup}</div><section class="table-seat player-seat"><div class="table-label">Your hand</div><div class="player-hands"><div class="player-hand"><div class="hand-total">Ready</div><div class="cards"></div></div></div></section></div></div>',
-            unsafe_allow_html=True,
-        )
+        dealer_cards = []
+        dealer_value = "—"
+        dealer_note = "Dealer"
+        dealer_html = '<div class="cards"></div>'
+        player_html = '<div class="player-hand"><div class="hand-total">Ready</div><div class="cards"></div></div>'
+        dealer_math = ""
+        result_markup = '<span class="table-prompt">Place your bets</span>'
     else:
         dealer_cards = round_state.get("dealer_cards", [round_state["dealer_up"]])
-        show_hidden = round_state["phase"] != "complete" and round_state.get("dealer_hole") is not None and not round_state.get("hole_revealed")
-        european_placeholder = round_state["rules"]["dealer_mode"] == bj.NO_HOLE and round_state["phase"] != "complete"
-        if round_state.get("phase") == "complete":
+        show_hidden = phase != "complete" and round_state.get("dealer_hole") is not None and not round_state.get("hole_revealed")
+        european_placeholder = round_state["rules"]["dealer_mode"] == bj.NO_HOLE and phase != "complete"
+        if phase == "complete":
             dealer_total, dealer_soft = bj.hand_value(dealer_cards)
             result = round_state.get("dealer_result", "")
             dealer_value = result.title() if result in {"bust", "blackjack"} else f"{'Soft' if dealer_soft else 'Hard'} {dealer_total}"
             dealer_note = "Final hand"
         else:
             dealer_value = "Ace · 11" if round_state["dealer_up"] == "A" else str(bj.card_value(round_state["dealer_up"]))
-            dealer_note = "Second card dealt after player hands" if european_placeholder else "Hole card hidden"
+            dealer_note = "Card due after player hands" if european_placeholder else "Hole card hidden"
         dealer_html = cards_html(dealer_cards, hidden=show_hidden, hidden_count=1 if european_placeholder else 0)
-        player_html = []
+
+        latest_by_hand: dict[int, dict[str, Any]] = {}
+        for decision in round_state.get("decisions", []):
+            if decision.get("type") == "player":
+                latest_by_hand[int(decision["hand_number"]) - 1] = decision
+        player_hands: list[str] = []
         for index, hand in enumerate(round_state["hands"]):
-            current = round_state.get("phase") == "player" and index == round_state.get("current_hand")
-            status = "Your decision" if current else hand.get("status", "active").replace("_", " ")
+            is_active = phase == "player" and index == int(round_state.get("current_hand", -1))
+            status = "Your decision" if is_active else hand.get("status", "active").replace("_", " ")
+            decision = None
+            if is_active and analysis:
+                decision = {
+                    "probabilities": {
+                        "bust_on_hit": analysis.get("bust_probability"),
+                        "dealer_outcomes": analysis.get("dealer_outcomes", {}),
+                    },
+                    "evs": analysis["evs"],
+                    "recommended": analysis["recommended"],
+                }
+            else:
+                decision = latest_by_hand.get(index)
             math_chip = ""
-            if st.session_state.get("show_hand_math"):
-                if current and analysis:
-                    bust = analysis.get("bust_probability")
+            if show_math:
+                if decision:
+                    probabilities = decision.get("probabilities", {})
+                    outcomes = probabilities.get("dealer_outcomes", {})
+                    bust = probabilities.get("bust_on_hit")
                     bust_text = f"Bust on hit {bust*100:.1f}%" if bust is not None else "Bust on hit —"
-                    recommended = analysis["recommended"]
-                    ev = analysis["evs"][recommended]["ev"]
-                    math_chip = f'<div class="hand-math-chip"><span>{bust_text}</span><span>Best: {recommended.title()} {format_ev(ev)}</span></div>'
+                    best = decision.get("recommended", "")
+                    estimate = decision.get("evs", {}).get(best, {})
+                    ev_text = f"Best: {best.title()} {format_ev(float(estimate.get('ev', 0.0)))}" if best else "Best action pending"
+                    dealer_text = f"Dealer bust {outcomes.get('bust', 0)*100:.1f}% · 17 {outcomes.get('17', 0)*100:.1f}%" if outcomes else "Dealer outcome math pending"
+                    math_chip = f'<div class="hand-math-chip"><span>{bust_text}</span><span>{ev_text}</span><span>{dealer_text}</span></div>'
                 else:
-                    math_chip = f'<div class="hand-math-chip"><span>Total {_hand_total_label(hand["cards"])}</span><span>{status.title()}</span></div>'
-            player_html.append(
-                f'<div class="player-hand {"is-active" if current else ""}"><div class="hand-total">{_hand_total_label(hand["cards"])} <span class="hand-status">{status}</span></div><div class="table-label">Hand {index + 1} · wager {_format_money(float(hand["wager"]))}</div>{cards_html(hand["cards"])}{math_chip}</div>'
+                    math_chip = '<div class="hand-math-chip"><span>Math appears when a decision is available</span></div>'
+            player_hands.append(
+                f'<div class="player-hand {"is-active" if is_active else ""}"><div class="hand-total">{_hand_total_label(hand["cards"])} <span class="hand-status">{status}</span></div><div class="table-label">Hand {index + 1} · wager {_format_money(float(hand["wager"]))}</div>{cards_html(hand["cards"])}{math_chip}</div>'
             )
+
+        dealer_math = ""
+        if show_math:
+            dealer_decision = None
+            if analysis:
+                dealer_outcomes = analysis.get("dealer_outcomes", {})
+                dealer_math = f'<div class="hand-math-chip"><span>Dealer bust {dealer_outcomes.get("bust", 0)*100:.1f}%</span><span>17 {dealer_outcomes.get("17", 0)*100:.1f}%</span></div>'
+            elif insurance_info:
+                dealer_math = f'<div class="hand-math-chip"><span>Dealer blackjack {insurance_info["dealer_blackjack_probability"]*100:.2f}%</span><span>Insurance EV {insurance_info["insurance_ev_per_main_wager"]:+.3f}</span></div>'
+            else:
+                dealer_decision = saved_decision or next(
+                    (item for item in reversed(round_state.get("decisions", [])) if item.get("type") == "player"),
+                    None,
+                )
+            if dealer_decision and not dealer_math:
+                outcomes = dealer_decision.get("probabilities", {}).get("dealer_outcomes", {})
+                if outcomes:
+                    dealer_math = f'<div class="hand-math-chip"><span>Dealer bust {outcomes.get("bust", 0)*100:.1f}%</span><span>17 {outcomes.get("17", 0)*100:.1f}%</span></div>'
+
         result_markup = ""
         if phase == "complete":
             net = float(round_state.get("total_net", 0.0))
@@ -505,19 +411,18 @@ def show_table(
                 else "Push"
             )
             result_markup = f'<div class="table-result {result_class}" role="status" aria-live="polite">{result_text} · {_format_money(net, signed=True)}</div>'
-        dealer_math = ""
-        if st.session_state.get("show_hand_math"):
-            if analysis:
-                outcomes = analysis["dealer_outcomes"]
-                dealer_math = f'<div class="hand-math-chip"><span>Dealer bust {outcomes.get("bust", 0)*100:.1f}%</span><span>17 {outcomes.get("17", 0)*100:.1f}%</span></div>'
-            elif phase == "insurance" and insurance_info:
-                dealer_math = f'<div class="hand-math-chip"><span>Dealer blackjack {insurance_info["dealer_blackjack_probability"]*100:.2f}%</span><span>Insurance EV {insurance_info["insurance_ev_per_main_wager"]:+.3f}</span></div>'
-            elif phase == "complete":
-                dealer_math = f'<div class="hand-math-chip"><span>Final hand</span><span>{dealer_value}</span></div>'
-        st.markdown(
-            f'<div class="felt-table"><div class="table-seats"><section class="table-seat dealer-seat"><div class="seat-heading"><div class="table-label">Dealer · {dealer_note}</div><span class="seat-total">{dealer_value}</span></div>{dealer_html}{dealer_math}</section><div class="table-center">{result_markup}{bet_markup}</div><section class="table-seat player-seat"><div class="table-label">Your hand · {len(round_state["hands"])} hand(s)</div><div class="player-hands">{"".join(player_html)}</div></section></div></div>',
-            unsafe_allow_html=True,
-        )
+        else:
+            result_markup = ""
+        player_html = "".join(player_hands)
+
+    advice_markup = f'<div class="advice-line">Advice · {advice_text}</div>' if advice_text else ""
+    player_hand_heading = f"Your hand · {len(round_state['hands'])} hand(s)" if round_state else "Your hand"
+    st.markdown(
+        f'<main class="table-scene">{shoe_progress}<section class="table-seat dealer-seat"><div class="seat-heading"><div class="table-label">{dealer_note}</div><span class="seat-total">{dealer_value}</span></div>{dealer_html}{dealer_math}</section><div class="table-center">{result_markup}{bet_markup}{advice_markup}</div><section class="table-seat player-seat"><div class="table-label">{player_hand_heading}</div><div class="player-hands">{player_html}</div></section></main>',
+        unsafe_allow_html=True,
+    )
+
+
 def _decision_cache_key(game: dict[str, Any], hand_index: int) -> str:
     round_state = game["round"]
     hand = round_state["hands"][hand_index]
@@ -607,7 +512,7 @@ def show_hand_math(game: dict[str, Any], analysis: dict[str, Any], hand_index: i
     else:
         top[0].metric("Bust if you hit", "—")
     with top[1]:
-        st.markdown(f'<div class="subtle">Dealer outcomes if you stand · Monte Carlo · {1800:,} samples</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="subtle">Dealer outcomes if you stand · Monte Carlo · {DEALER_OUTCOME_SAMPLE_COUNT:,} samples</div>', unsafe_allow_html=True)
         show_dealer_outcomes(analysis["dealer_outcomes"])
     st.caption(f"EV = expected net return per 1 unit of this hand's wager. Sampled from {analysis['simulation_count']:,} finite-shoe rollouts; ± values are estimated standard errors.")
 
@@ -696,65 +601,65 @@ def _draw_round_form(game: dict[str, Any]) -> None:
     balance = float(game.get("balance", DEFAULT_STARTING_BALANCE))
     st.session_state.setdefault("wager_input", 0.0)
     st.session_state.setdefault("bet_stack", [])
-    wager_key_value = float(round_state.get("initial_wager", 0.0)) if active_round else min(
+    wager = float(round_state.get("initial_wager", 0.0)) if active_round else min(
         balance, float(st.session_state.get("wager_input", 0.0))
     )
-    st.session_state["wager_input"] = wager_key_value
-    if not active_round and not st.session_state["bet_stack"] and wager_key_value > 0:
-        st.session_state["bet_stack"] = [wager_key_value]
-    with st.container(key="table_controls"):
-        st.markdown('<div class="eyebrow">Choose your chips</div>', unsafe_allow_html=True)
-        with st.container(key="chip_row"):
-            chip_columns = st.columns(4)
-        for index, amount in enumerate((1, 10, 100, 500)):
-            with chip_columns[index]:
-                with st.container(key=f"chip_{amount}"):
+    st.session_state["wager_input"] = wager
+    if not active_round and not st.session_state["bet_stack"] and wager > 0:
+        st.session_state["bet_stack"] = [wager]
+
+    with st.container(key="bet_controls"):
+        with st.container(key="chip_row", horizontal=True, wrap=True, vertical_alignment="center", gap="xsmall"):
+            for amount in (1, 10, 100, 500):
+                with st.container(key=f"chip_{amount}", width="content"):
                     if st.button(
                         f"{amount}",
                         key=f"bet_chip_{amount}",
                         help=f"Add {amount:,} credits to your bet",
-                        disabled=active_round or wager_key_value >= balance,
+                        disabled=active_round or wager + float(amount) > balance,
                         use_container_width=True,
                     ):
-                        placed = min(float(amount), max(0.0, balance - wager_key_value))
+                        placed = float(amount)
                         if placed:
                             st.session_state["bet_stack"].append(placed)
-                            wager_key_value += placed
-                            st.session_state["wager_input"] = wager_key_value
+                            st.session_state["wager_input"] = wager + placed
                             st.rerun(scope="fragment")
-        if st.session_state["bet_stack"] and not active_round:
-            with st.container(key="placed_chips"):
-                st.caption("Placed chips · click one to return it")
-                stack = st.session_state["bet_stack"]
+
+        with st.container(key="placed_chips", horizontal=True, wrap=True, vertical_alignment="center", gap="xxsmall"):
+            stack = st.session_state["bet_stack"]
+            if stack and not active_round:
                 first_visible = max(0, len(stack) - 6)
-                placed_columns = st.columns(min(6, len(stack)))
-                for column_index, stack_index in enumerate(range(first_visible, len(stack))):
+                for stack_index in range(first_visible, len(stack)):
                     amount = stack[stack_index]
-                    if placed_columns[column_index].button(
+                    if st.button(
                         f"↶ {amount:,.0f}",
                         key=f"placed_chip_{stack_index}_{amount:g}",
                         help=f"Return this {amount:,.0f} credit chip",
-                        use_container_width=True,
                     ):
                         st.session_state["bet_stack"].pop(stack_index)
                         st.session_state["wager_input"] = sum(st.session_state["bet_stack"])
                         st.rerun(scope="fragment")
                 if len(stack) > 6 and st.button(
-                    f"↶ Earlier chip · {stack[0]:,.0f}",
+                    f"↶ Earlier · {stack[0]:,.0f}",
                     key="placed_chip_oldest",
                     help="Return the oldest placed chip",
                 ):
                     st.session_state["bet_stack"].pop(0)
                     st.session_state["wager_input"] = sum(st.session_state["bet_stack"])
                     st.rerun(scope="fragment")
-        if st.button(
-            "Clear bet",
-            key="clear_bet",
-            disabled=active_round or wager_key_value <= 0,
-        ):
-            st.session_state["bet_stack"] = []
-            st.session_state["wager_input"] = 0.0
-            st.rerun(scope="fragment")
+            else:
+                st.markdown('<span class="chip-row-spacer" aria-hidden="true">&nbsp;</span>', unsafe_allow_html=True)
+
+        with st.container(key="bet_actions", horizontal=True, wrap=True, vertical_alignment="center", gap="small"):
+            if st.button(
+                "Clear bet",
+                key="clear_bet",
+                disabled=active_round or wager <= 0,
+            ):
+                st.session_state["bet_stack"] = []
+                st.session_state["wager_input"] = 0.0
+                st.rerun(scope="fragment")
+            _deal_from_table(game)
 
 
 def _deal_from_table(game: dict[str, Any]) -> None:
@@ -762,7 +667,7 @@ def _deal_from_table(game: dict[str, Any]) -> None:
     round_state = game.get("round")
     disabled = wager < 1 or bool(round_state and round_state.get("phase") != "complete")
     label = "Next round" if round_state and round_state.get("phase") == "complete" else "Deal"
-    with st.container(key="deal_button"):
+    with st.container(key="deal_button", width="content"):
         if st.button(label, type="primary", use_container_width=True, key="deal_hand", disabled=disabled):
             game["starting_balance"] = int(game.get("starting_balance", DEFAULT_STARTING_BALANCE))
             try:
@@ -782,21 +687,18 @@ def _action_buttons(
     selected = None
     labels = {"stand": "Stand", "hit": "Hit", "double": "Double", "split": "Split", "surrender": "Surrender"}
     visible_actions = [action for action in ("hit", "stand", "double", "split", "surrender") if action in actions]
-    with st.container(key="action_controls"):
-        st.markdown('<div class="eyebrow">Your move · Legal actions</div>', unsafe_allow_html=True)
-        button_cols = st.columns(min(5, len(visible_actions))) if visible_actions else []
+    with st.container(key="action_row", horizontal=True, wrap=True, vertical_alignment="center", gap="small"):
         advice_on = bool(st.session_state.get("advice_enabled", False))
-        for index, action in enumerate(visible_actions):
+        for action in visible_actions:
             is_best = advice_on and action == recommended
-            with button_cols[index]:
-                with st.container(key=f"action_{action}{'_best' if is_best else ''}"):
-                    if st.button(
-                        labels[action],
-                        key=f"{key_prefix}_{action}",
-                        type="primary" if is_best else "secondary",
-                        use_container_width=True,
-                    ):
-                        selected = action
+            with st.container(key=f"action_{action}{'_best' if is_best else ''}", width="content"):
+                if st.button(
+                    labels[action],
+                    key=f"{key_prefix}_{action}",
+                    type="primary" if is_best else "secondary",
+                    use_container_width=True,
+                ):
+                    selected = action
     return selected
 
 
@@ -821,14 +723,6 @@ def _show_insurance_math(info: dict[str, Any]) -> None:
         )
 
 
-def show_table_toolbar(game: dict[str, Any]) -> None:
-    with st.container(key="table_toolbar"):
-        _, home_col = st.columns([8, 2], vertical_alignment="center")
-        if home_col.button("New game", key="toolbar_home", help="Start a fresh shoe and bankroll"):
-            st.session_state["_welcome_menu_open"] = True
-            st.rerun()
-
-
 def show_cash_balance(game: dict[str, Any]) -> None:
     round_state = game.get("round")
     current_bet = (
@@ -837,11 +731,131 @@ def show_cash_balance(game: dict[str, Any]) -> None:
         else float(st.session_state.get("wager_input", 0.0))
     )
     net = sum(float(hand.get("total_net", 0.0)) for hand in game.get("history", []))
-    with st.container(key="table_hud"):
-        cols = st.columns(3)
-        cols[0].metric("Balance", _format_money(float(game.get("balance", DEFAULT_STARTING_BALANCE))))
-        cols[1].metric("Current bet", _format_money(current_bet))
-        cols[2].metric("Session net", _format_money(net, signed=True))
+    balance = _format_money(float(game.get("balance", DEFAULT_STARTING_BALANCE)))
+    bet = _format_money(current_bet)
+    session_net = _format_money(net, signed=True)
+    with st.container(key="table_status", horizontal=True, wrap=True, vertical_alignment="center", gap="small"):
+        st.markdown(
+            f'<div class="status-values"><span class="status-item"><span class="status-label">Balance</span><strong class="status-value">{balance}</strong></span><span class="status-item"><span class="status-label">Bet</span><strong class="status-value">{bet}</strong></span><span class="status-item"><span class="status-label">Session net</span><strong class="status-value">{session_net}</strong></span></div>',
+            unsafe_allow_html=True,
+        )
+        with st.container(key="toggle_math", width="content"):
+            show_math = st.toggle(
+                "Math",
+                key="show_hand_math",
+                help="Show or hide the probabilities, action EVs, and shoe counts.",
+            )
+        game["show_hand_math"] = bool(show_math)
+        with st.container(key="toggle_advice", width="content"):
+            st.toggle(
+                "Advice",
+                key="advice_enabled",
+                help="Show the current strategy hint and highlight the estimated EV leader.",
+            )
+
+
+def _render_felt_table(
+    game: dict[str, Any],
+    current: dict[str, Any] | None,
+    analysis: dict[str, Any] | None,
+    insurance_info: dict[str, Any] | None,
+    saved_decision: dict[str, Any] | None,
+    advice_text: str | None,
+) -> None:
+    with st.container(key="felt_table"):
+        with st.container(key="table_scene"):
+            show_table(game, analysis, insurance_info, saved_decision, advice_text)
+
+        with st.container(key="control_dock"):
+            if not current or current["phase"] == "complete":
+                _draw_round_form(game)
+            elif current["phase"] == "insurance":
+                available = bj.available_balance(game)
+                insurance_cost = float(current["initial_wager"]) * 0.5
+                with st.container(key="insurance_row", horizontal=True, wrap=True, vertical_alignment="center", gap="small"):
+                    with st.container(key="insurance_take", width="content"):
+                        take = st.button(
+                            "Insure",
+                            type="primary",
+                            key=f"insurance_{current['id']}_True",
+                            use_container_width=True,
+                            disabled=available < insurance_cost,
+                            help=f"Requires {_format_money(insurance_cost)} in available credits; {_format_money(available)} are available.",
+                        )
+                    with st.container(key="insurance_decline", width="content"):
+                        decline = st.button(
+                            "Decline",
+                            key=f"insurance_{current['id']}_False",
+                            use_container_width=True,
+                        )
+                if take or decline:
+                    try:
+                        bj.choose_insurance(game, take, insurance_info)
+                        bj.commit_round_to_history(game)
+                        st.rerun(scope="fragment")
+                    except ValueError as error:
+                        st.error(str(error))
+            elif current["phase"] == "player":
+                index = int(current["current_hand"])
+                legal = bj.legal_actions(current, index, bj.available_balance(game))
+                advice_action = analysis["recommended"] if st.session_state.get("advice_enabled") and analysis else None
+                selected = _action_buttons(
+                    game,
+                    legal,
+                    f"act_{current['id']}_{index}",
+                    recommended=advice_action,
+                )
+                if selected:
+                    bj.apply_player_action(game, selected, analysis)
+                    bj.commit_round_to_history(game)
+                    st.rerun(scope="fragment")
+
+        show_cash_balance(game)
+
+
+def _render_math_panel(
+    game: dict[str, Any],
+    current: dict[str, Any] | None,
+    analysis: dict[str, Any] | None,
+    insurance_info: dict[str, Any] | None,
+    saved_analysis: dict[str, Any] | None,
+    last_player_decision: dict[str, Any] | None,
+) -> None:
+    advice_on = bool(st.session_state.get("advice_enabled", False))
+    if advice_on and analysis and current:
+        recommended = analysis["recommended"]
+        st.markdown(
+            f'<div class="recommendation"><b>{recommended.title()}</b> · dealer shows {current["dealer_up"]}. Estimated EV {format_ev(analysis["evs"][recommended]["ev"])} per unit wager.</div>',
+            unsafe_allow_html=True,
+        )
+    elif advice_on and insurance_info:
+        st.markdown(
+            f'<div class="recommendation"><b>{insurance_info["recommended"].title()}</b> · dealer blackjack chance {insurance_info["dealer_blackjack_probability"]*100:.2f}%.</div>',
+            unsafe_allow_html=True,
+        )
+    elif advice_on and saved_analysis:
+        st.markdown(
+            f'<div class="recommendation"><b>Last EV leader: {saved_analysis["recommended"].title()}</b> · saved with the completed hand.</div>',
+            unsafe_allow_html=True,
+        )
+
+    if analysis and current:
+        active_hand = current["hands"][int(current["current_hand"])]
+        hand_label = f'Hand {int(current["current_hand"]) + 1} · {_hand_total_label(active_hand["cards"])} vs {current["dealer_up"]}'
+        show_ev_rail(analysis, hand_label)
+        show_hand_math(game, analysis, int(current["current_hand"]))
+    elif insurance_info:
+        show_insurance_ev_rail(insurance_info, insurance_info["take_available"])
+        _show_insurance_math(insurance_info)
+    elif saved_analysis and last_player_decision:
+        cards = last_player_decision.get("cards", [])
+        hand_label = f'Last decision · Hand {last_player_decision["hand_number"]} · {_hand_total_label(cards)} vs {last_player_decision["dealer_up"]}'
+        show_ev_rail(saved_analysis, hand_label, title="Last decision EV")
+    else:
+        show_idle_ev_rail()
+
+    st.markdown("### Shoe snapshot")
+    show_shoe_snapshot(game, current)
 
 
 @st.fragment
@@ -864,9 +878,6 @@ def render_play(game: dict[str, Any]) -> None:
             current, game["shoe"], can_take=available >= insurance_cost
         )
 
-    show_table_toolbar(game)
-    show_cash_balance(game)
-
     completed_decisions = current.get("decisions", []) if current and current["phase"] == "complete" else []
     last_player_decision = next(
         (decision for decision in reversed(completed_decisions) if decision.get("type") == "player"),
@@ -880,117 +891,34 @@ def render_play(game: dict[str, Any]) -> None:
             "recommended": last_player_decision["recommended"],
         }
 
-    with st.container(key="play_layout"):
-        table_column, math_column = st.columns([2.6, 1], gap="medium", vertical_alignment="top")
-        with table_column:
-            show_table(game, analysis, insurance_info)
-            if not current or current["phase"] == "complete":
-                _draw_round_form(game)
-                _deal_from_table(game)
-            elif current["phase"] == "insurance":
-                available = bj.available_balance(game)
-                insurance_cost = float(current["initial_wager"]) * 0.5
-                st.markdown("### Insurance decision")
-                with st.container(key="insurance_controls"):
-                    st.markdown('<div class="eyebrow">Optional side bet · Dealer shows an Ace</div>', unsafe_allow_html=True)
-                    c1, c2 = st.columns(2)
-                    with c1:
-                        with st.container(key="insurance_take"):
-                            take = st.button(
-                                "Insure",
-                                type="primary",
-                                key=f"insurance_{current['id']}_True",
-                                use_container_width=True,
-                                disabled=available < insurance_cost,
-                            )
-                    with c2:
-                        with st.container(key="insurance_decline"):
-                            decline = st.button(
-                                "Decline",
-                                key=f"insurance_{current['id']}_False",
-                                use_container_width=True,
-                            )
-                    if available < insurance_cost:
-                        st.caption(f"Insurance needs {insurance_cost:,.0f} additional credits; {available:,.0f} are available.")
-                if take or decline:
-                    try:
-                        bj.choose_insurance(game, take, insurance_info)
-                        bj.commit_round_to_history(game)
-                        st.rerun(scope="fragment")
-                    except ValueError as error:
-                        st.error(str(error))
-            elif current["phase"] == "player":
-                index = int(current["current_hand"])
-                legal = bj.legal_actions(current, index, bj.available_balance(game))
-                advice_action = analysis["recommended"] if st.session_state.get("advice_enabled") else None
-                selected = _action_buttons(
-                    game,
-                    legal,
-                    f"act_{current['id']}_{index}",
-                    recommended=advice_action,
-                )
-                if selected:
-                    bj.apply_player_action(game, selected, analysis)
-                    bj.commit_round_to_history(game)
-                    st.rerun(scope="fragment")
-            if current:
-                show_shoe_snapshot(game, current)
+    # Read the persisted toggle before deciding whether a second layout column exists.
+    show_math = bool(st.session_state.get("show_hand_math", False))
+    advice_text = None
+    if st.session_state.get("advice_enabled") and not show_math:
+        if analysis:
+            recommended = analysis["recommended"]
+            advice_text = f"Best action: {recommended.title()} · EV {format_ev(analysis['evs'][recommended]['ev'])}"
+        elif insurance_info:
+            advice_text = f"{insurance_info['recommended'].title()} · dealer blackjack {insurance_info['dealer_blackjack_probability']*100:.2f}%"
+        elif saved_analysis:
+            advice_text = f"Last EV leader: {saved_analysis['recommended'].title()}"
 
-        with math_column:
+    if show_math:
+        with st.container(key="play_layout_math", horizontal=True, wrap=False, vertical_alignment="top", gap="small"):
+            with st.container(key="felt_column"):
+                _render_felt_table(game, current, analysis, insurance_info, last_player_decision, advice_text)
             with st.container(key="math_panel"):
-                show_math = st.toggle(
-                    "Math",
-                    key="show_hand_math",
-                    help="Show or hide the probabilities, action EVs, and shoe counts.",
-                )
-                game["show_hand_math"] = bool(show_math)
-                advice_on = bool(st.session_state.get("advice_enabled", False))
-                if advice_on and analysis:
-                    active_hand = current["hands"][int(current["current_hand"])]
-                    hint = analysis["recommended"].title()
-                    st.markdown(
-                        f'<div class="recommendation"><b>{hint}</b> · dealer shows {current["dealer_up"]}. Estimated EV {format_ev(analysis["evs"][analysis["recommended"]]["ev"])} per unit wager.</div>',
-                        unsafe_allow_html=True,
-                    )
-                elif advice_on and insurance_info:
-                    st.markdown(
-                        f'<div class="recommendation"><b>{insurance_info["recommended"].title()}</b> · dealer blackjack chance {insurance_info["dealer_blackjack_probability"]*100:.2f}%.</div>',
-                        unsafe_allow_html=True,
-                    )
-                elif advice_on and saved_analysis:
-                    st.markdown(
-                        f'<div class="recommendation"><b>Last EV leader: {saved_analysis["recommended"].title()}</b> · saved with the completed hand.</div>',
-                        unsafe_allow_html=True,
-                    )
+                _render_math_panel(game, current, analysis, insurance_info, saved_analysis, last_player_decision)
+    else:
+        with st.container(key="play_layout"):
+            with st.container(key="felt_column"):
+                _render_felt_table(game, current, analysis, insurance_info, last_player_decision, advice_text)
 
-                if show_math:
-                    if analysis:
-                        active_hand = current["hands"][int(current["current_hand"])]
-                        hand_label = f'Hand {int(current["current_hand"]) + 1} · {_hand_total_label(active_hand["cards"])} vs {current["dealer_up"]}'
-                        show_ev_rail(analysis, hand_label)
-                        show_hand_math(game, analysis, int(current["current_hand"]))
-                    elif insurance_info:
-                        show_insurance_ev_rail(insurance_info, insurance_info["take_available"])
-                        _show_insurance_math(insurance_info)
-                    elif saved_analysis:
-                        cards = last_player_decision.get("cards", [])
-                        hand_label = f'Last decision · Hand {last_player_decision["hand_number"]} · {_hand_total_label(cards)} vs {last_player_decision["dealer_up"]}'
-                        show_ev_rail(saved_analysis, hand_label, title="Last decision EV")
-                    else:
-                        show_idle_ev_rail()
-                with st.container(key="advice_toggle"):
-                    st.toggle(
-                        "Advice",
-                        key="advice_enabled",
-                        help="Show the current strategy hint and highlight the estimated EV leader.",
-                    )
-    st.caption("Play money only. No real-money gambling.")
     mount_storage_bridge(
         ready=True,
         payload=game,
         component_key="blackjack_table_storage",
     )
-
 
 def _preset_changed() -> None:
     selected = st.session_state.get("preset_choice", "Custom rules")
@@ -1267,10 +1195,13 @@ def main() -> None:
         game = get_game()
     if st.session_state.get("_welcome_menu_open"):
         show_resume_dialog(game)
-    st.markdown(
-        '<div class="hero"><div><div class="brand">Casino table · practice credits</div><h1>Blackjack</h1><div class="hero-note">Play the shoe. See the math when you want it.</div></div><div class="eyebrow">21 · finite shoe · live EV</div></div>',
-        unsafe_allow_html=True,
-    )
+    with st.container(key="app_header", horizontal=True, wrap=False, vertical_alignment="center", gap="small"):
+        with st.container(key="app_brand"):
+            st.markdown('<div class="brand">Blackjack Lab</div>', unsafe_allow_html=True)
+        with st.container(key="header_new_game", width="content"):
+            if st.button("New game", key="header_new_game_button", help="Start a fresh shoe and bankroll"):
+                st.session_state["_welcome_menu_open"] = True
+                st.rerun()
     table_tab, rules_tab, history_tab, method_tab = st.tabs(["♣  Table", "⚙  Rules", "▤  History", "∑  Math guide"])
     with table_tab:
         render_play(game)

@@ -6,6 +6,8 @@ A solo blackjack practice table built with Streamlit and Python. Play a finite s
 
 Requires Python 3.10 or newer.
 
+Uses Streamlit `>=1.52,<2`.
+
 ```bash
 python -m venv .venv
 ```
@@ -35,11 +37,11 @@ Open the local address printed by Streamlit. There is no database, account, or d
 
 - A playable table with hit, stand, double, split, resplit, surrender, insurance, and dealer play when those actions are legal under the active rules.
 - A resume/new-game welcome dialog, chip-denomination betting controls, and automatic dealer play when the player finishes.
-- A centered felt table with the dealer above the player's hands, an active-hand highlight, a result banner, and responsive betting and action controls.
+- A one-screen felt table with the dealer above the player's hands, an active-hand highlight, a result banner, and a bottom dock for bets and legal actions.
 - A selectable practice balance from 1,000 to 10,000 credits. Wagers, insurance, doubles, and splits are limited by the available balance; the hand history records balance movement.
 - Presets plus configurable deck count, blackjack payout, soft-17 rule, double restrictions, double after split, pair-matching rule, split-hand limit, split-ace behavior, surrender, insurance, dealer hole-card procedure, and reshuffle behavior.
 - One finite shoe carried across hands. Cards already dealt are removed from the physical shoe. The app can reshuffle automatically at the selected penetration or wait for a manual reshuffle.
-- A collapsible math panel beside the table on desktop and below it on smaller screens. It shows action EVs, exact bust and insurance probabilities, estimated dealer outcomes, standard errors, shoe counts, and the reasoning behind each recommendation.
+- A Math toggle that opens a sticky panel beside the felt on desktop and below it at tablet widths. It shows action EVs, exact bust and insurance probabilities, estimated dealer outcomes, standard errors, shoe counts, and the reasoning behind each recommendation.
 - A history view with the rules snapshot, shoe state, dealt cards, actions, result, and probabilities/EVs recorded when each decision was made.
 - Browser-local saving, a JSON session backup download, and an erase control.
 
@@ -65,6 +67,7 @@ The displayed practice balance is a virtual credit total with no cash value. The
 
 ```text
 app.py                 Streamlit UI, browser storage bridge, and views
+ui_styles.py           Keyed responsive layout and table styling
 blackjack_engine.py    Shoe, rules, play flow, probabilities, and EV rollout
 requirements.txt       Python dependency
 .streamlit/config.toml Streamlit theme and server defaults
